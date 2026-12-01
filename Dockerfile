@@ -1,4 +1,4 @@
-FROM alpine:3.22
+FROM alpine:3.24
 
 COPY . trojan
 RUN apk add --no-cache --virtual .build-deps \
