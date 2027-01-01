@@ -20,7 +20,7 @@
 #include "version.h"
 using namespace std;
 
-const string Version::version("1.17.4");
+const string Version::version("1.17.5");
 
 string Version::get_version() {
     return version;

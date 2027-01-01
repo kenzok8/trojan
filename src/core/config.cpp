@@ -77,7 +77,11 @@ void Config::populate(const ptree &tree) {
         }
     }
     udp_timeout = tree.get("udp_timeout", 60);
-    log_level = static_cast<Log::Level>(tree.get("log_level", 1));
+    int log_level_value = tree.get("log_level", 1);
+    if (log_level_value < Log::ALL || log_level_value > Log::OFF) {
+        throw runtime_error("wrong log_level in config file");
+    }
+    log_level = static_cast<Log::Level>(log_level_value);
     ssl.verify = tree.get("ssl.verify", true);
     ssl.verify_hostname = tree.get("ssl.verify_hostname", true);
     ssl.cert = tree.get("ssl.cert", string());
@@ -91,6 +95,11 @@ void Config::populate(const ptree &tree) {
     if (tree.get_child_optional("ssl.alpn")) {
         for (auto& item: tree.get_child("ssl.alpn")) {
             string proto = item.second.get_value<string>();
+            // ALPN wire format prefixes each protocol with a 1-byte length;
+            // reject empty/overlong names instead of truncating the length.
+            if (proto.empty() || proto.length() > 255) {
+                throw runtime_error("wrong ssl.alpn in config file");
+            }
             ssl.alpn += (char)((unsigned char)(proto.length()));
             ssl.alpn += proto;
         }

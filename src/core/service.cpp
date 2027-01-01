@@ -59,20 +59,24 @@ std::string run_type_to_string(const Config &config) {
 }
 
 void configure_cipher_preferences(SSL_CTX *native_context, const Config::SSLConfig &ssl_config) {
-    if (!ssl_config.cipher.empty()) {
-        SSL_CTX_set_cipher_list(native_context, ssl_config.cipher.c_str());
+    // Fail closed: a configured cipher/curves list that OpenSSL rejects
+    // entirely must not silently fall back to the default preferences.
+    if (!ssl_config.cipher.empty() && SSL_CTX_set_cipher_list(native_context, ssl_config.cipher.c_str()) != 1) {
+        throw runtime_error("invalid ssl.cipher: " + ssl_config.cipher);
     }
 
     if (!ssl_config.cipher_tls13.empty()) {
 #ifdef ENABLE_TLS13_CIPHERSUITES
-        SSL_CTX_set_ciphersuites(native_context, ssl_config.cipher_tls13.c_str());
+        if (SSL_CTX_set_ciphersuites(native_context, ssl_config.cipher_tls13.c_str()) != 1) {
+            throw runtime_error("invalid ssl.cipher_tls13: " + ssl_config.cipher_tls13);
+        }
 #else
         Log::log_with_date_time("TLS1.3 ciphersuites are not supported", Log::WARN);
 #endif
     }
 
-    if (!ssl_config.curves.empty()) {
-        SSL_CTX_set1_curves_list(native_context, ssl_config.curves.c_str());
+    if (!ssl_config.curves.empty() && SSL_CTX_set1_curves_list(native_context, ssl_config.curves.c_str()) != 1) {
+        throw runtime_error("invalid ssl.curves: " + ssl_config.curves);
     }
 }
 
@@ -99,8 +103,8 @@ void configure_alpn_server(SSL_CTX *native_context, Config &config) {
 }
 
 void configure_alpn_client(SSL_CTX *native_context, const Config::SSLConfig &ssl_config) {
-    if (!ssl_config.alpn.empty()) {
-        SSL_CTX_set_alpn_protos(native_context, reinterpret_cast<const unsigned char *>(ssl_config.alpn.c_str()), ssl_config.alpn.length());
+    if (!ssl_config.alpn.empty() && SSL_CTX_set_alpn_protos(native_context, reinterpret_cast<const unsigned char *>(ssl_config.alpn.c_str()), ssl_config.alpn.length()) != 0) {
+        throw runtime_error("invalid ssl.alpn");
     }
 }
 
